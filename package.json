@@ -1,0 +1,14 @@
+{
+  "name": "project-180",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/model.test.js",
+    "test:mobile": "node tests/mobile.cjs",
+    "serve": "python3 -m http.server 4173 --bind 0.0.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
