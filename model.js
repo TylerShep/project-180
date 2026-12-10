@@ -60,7 +60,10 @@ export function trend(s, asOf = today()) {
   });
 }
 export function pace(s, asOf = today()) {
-  const ws = weights(s, asOf).slice(-6);
+  const ws = s.weights
+    .filter((w) => w.date <= asOf)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-6);
   if (ws.length < 3 || days(ws[0].date, ws.at(-1).date) < 14) return null;
   const xs = ws.map((w) => days(ws[0].date, w.date)),
     xm = xs.reduce((a, b) => a + b) / xs.length,
@@ -131,7 +134,10 @@ export function plan(s, asOf = today()) {
           : Infinity;
   const deficit = Math.min(750, needed),
     raw = maintenance - deficit;
-  const suggested = Math.ceil(Math.max(p.floor, raw) / 25) * 25;
+  const suggested = Math.max(
+    p.floor,
+    Math.ceil(Math.max(p.floor, raw) / 25) * 25,
+  );
   const target = p.adaptive ? suggested : p.manualTarget,
     expected = Math.max(0, (maintenance - target) / 500);
   return {
@@ -150,6 +156,45 @@ export function plan(s, asOf = today()) {
     limited: left > 0 && (needed > 750 || raw < p.floor),
     reached: tw <= p.goalWeight,
     stale: ws.length > 0 && days(ws.at(-1).date, asOf) > 10,
+  };
+}
+export function projection(s, asOf = today()) {
+  const p = plan(s, asOf);
+  const actual = s.weights
+    .filter((w) => w.date <= asOf)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (
+    p.rate === null ||
+    p.rate <= 0 ||
+    actual.at(-1)?.weight <= s.settings.goalWeight ||
+    actual.length < 3 ||
+    days(actual[0].date, actual.at(-1).date) < 14
+  )
+    return null;
+  const daysToGoal = Math.ceil(
+    ((actual.at(-1).weight - s.settings.goalWeight) / p.rate) * 7,
+  );
+  if (!Number.isFinite(daysToGoal) || daysToGoal > 36500) return null;
+  return { days: daysToGoal, date: shift(asOf, daysToGoal), pace: p.rate };
+}
+export function weeklyChange(s, asOf = today()) {
+  const ws = weights(s, asOf);
+  if (ws.length < 2) return null;
+  const latest = ws.at(-1),
+    previous = [...ws.slice(0, -1)]
+      .reverse()
+      .find((w) => days(w.date, latest.date) >= 5);
+  if (!previous) return null;
+  const tr = trend(s, asOf),
+    latestTrend = tr.at(-1),
+    previousTrend = [...tr.slice(0, -1)]
+      .reverse()
+      .find((w) => w.date === previous.date);
+  return {
+    measured: latest.weight - previous.weight,
+    trend: latestTrend.trend - previousTrend.trend,
+    from: previous.date,
+    to: latest.date,
   };
 }
 export function week(s, end = today()) {
@@ -173,6 +218,9 @@ export function validate(s) {
   if (!s || s.version !== 1 || !s.settings)
     throw Error("This is not a Project 180 backup.");
   const p = s.settings;
+  if (p.theme === undefined) p.theme = "system";
+  if (!["system", "light", "dark"].includes(p.theme))
+    throw Error("Invalid appearance preference.");
   if (
     !validDate(p.startDate) ||
     !validDate(p.goalDate) ||

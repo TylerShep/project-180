@@ -20,7 +20,10 @@ Install before logging and use the installed app consistently. Safari and instal
 
 - Overview: measured and smoothed weight chart, goal path, pounds lost/remaining, and recent pace.
 - Daily log: food increments, saved favorite meals, workout burn, editing/deletion, date navigation, completion status.
-- Weekly review: weigh-in and reflection journal, seven-day logging coverage, complete-day intake average, workout count, and adaptive plan.
+- Weekly review: weigh-in and reflection journal, measured and smoothed change since your last weigh-in, seven-day logging coverage, complete-day intake average, workout count, adaptive plan, and a pace-based goal-date estimate after enough data.
+- Copy yesterday’s food entries into today to make repeat logging faster.
+- A weekly backup reminder, backup content preview, cancel-safe restore, and optional automatic pre-restore download.
+- Light, dark, or System appearance, saved with your local profile.
 - Settings: editable weight/date goals, age/height/sex formula, everyday activity, adaptive/manual targets, intake floor, and exercise credit.
 - Offline app shell, iPhone icons, manifest, bottom navigation, keyboard-accessible forms, and reduced-motion support.
 - Validated backup/restore, failed-save notification, corrupt-data recovery, and cross-tab updates.
@@ -63,4 +66,4 @@ ENGINE=webkit npm run test:mobile
 
 GitHub → Settings → Pages → Deploy from a branch → **main / (root)**. All assets use relative paths so `/project-180/` works. `.nojekyll` disables Jekyll processing. Merge changes to main to publish.
 
-When changing cached runtime assets, increment `CACHE` in `sw.js`. An update installs atomically in the background and activates after old tabs close. Fully close/reopen the app to use an installed update. Data lives separately from the app-shell cache.
+Theme preference is stored with the app’s local data; older backups default to System appearance. When changing cached runtime assets, increment `CACHE` in `sw.js`. A web app update only changes cached app files; it does not remove local progress. An update installs atomically in the background and activates after old tabs close. Fully close/reopen the app to use an installed update. Data lives separately from the app-shell cache.

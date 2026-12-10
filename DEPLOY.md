@@ -1,6 +1,6 @@
 # Publish Project 180
 
-The code is complete in this package. It has not been merged or uploaded to GitHub because the connected integration lacks write access. You confirmed Pages is already set to **main / (root)**.
+The release is published from the `main` branch with Pages configured to **main / (root)**. App files are served directly from the repository root.
 
 ## Simple upload from a computer
 
@@ -27,4 +27,4 @@ Export a backup regularly to Files or iCloud Drive. There is no automatic cloud 
 
 ## Future code updates
 
-Update the source files and increment the cache version in `sw.js` whenever runtime files change. Commit to `main`; Pages redeploys. Fully close/reopen existing app tabs after the new service worker installs. App-shell updates do not delete locally saved records.
+Update source files and increment the cache version in `sw.js` whenever runtime files change. Merge to `main`; Pages redeploys. Fully close and reopen existing app tabs after the new service worker installs. The update does not delete locally saved records. Keep regular JSON backups in Files or iCloud Drive.
