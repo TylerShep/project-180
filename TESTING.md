@@ -1,22 +1,20 @@
 # Validation report
 
-Tested December 9, 2026, against the source in this package.
+Release validation in this file should reflect the current published feature release. Model and syntax checks were run December 10, 2026.
 
 ## Passed
 
-- **11 model/validation tests** using Node 24: initial metabolism and goal pace, calendar/year/leap-day/DST boundaries, smoothing and regression, declining maintenance with weight, activity changes, separate food/workout totals, incomplete-log exclusion, calibration coverage thresholds, expired deadlines, maintenance mode, manual targets, calorie floor, and malformed backups.
-- **48 route/viewport checks:** all four views at 320, 375, 390, 430, 844, and 1280 CSS pixels in both Chromium and WebKit. No horizontal document overflow; one correctly selected navigation item per route.
-- **Core mobile workflows in both engines:** food logging, saved favorite reuse, workout logging, editing/deleting entries, marking a day complete, reopening it on edits, reload persistence, weigh-in/reflection submission, activity preference changes, export download, malformed-import rejection, valid backup restoration, and preserved corrupt-data recovery.
-- **Chromium offline:** service worker activation, reload without network, viewing existing entries, adding another entry offline, and retaining it after another offline reload.
-- **No uncaught page JavaScript errors** in the completed browser suites.
-- Visual review of the mobile overview and Settings pages. Replaced font-dependent navigation glyphs with SVG. Fixed a WebKit-specific restore-file-input overflow uncovered at 320px.
+- **16 model/validation tests** using Node 24: initial metabolism and goal pace, calendar/year/leap-day/DST boundaries, smoothing and regression, declining maintenance with weight, activity changes, separate food/workout totals, incomplete-log exclusion, calibration coverage thresholds, expired deadlines, maintenance mode, manual targets, calorie floor, and malformed backups.
+- Prior baseline: **48 route/viewport checks** across 320, 375, 390, 430, 844, and 1280 CSS pixels in Chromium and WebKit. No horizontal document overflow; one correctly selected navigation item per route.
+- Prior baseline core workflows and Chromium offline workflows passed on the previous code. New copy-yesterday, theme switching, backup reminder, and safer restore browser workflows have not yet completed in this environment.
+- Prior baseline suite reported no uncaught page JavaScript errors. Updated mobile script syntax check passes, but its full browser run is blocked by unavailable browser executables.
 - JavaScript syntax checks and Git whitespace checks.
 
 ## Limits
 
 - These are automated mobile-browser viewports, not a physical iPhone. Native iPhone Home Screen installation, Safari storage behavior, device keyboard, and OS eviction behavior still need a device check.
 - **WebKit offline reload is not verified.** Linux Playwright WebKit returned an internal navigation error with network offline; interception-based network denial also blocked navigation. Service worker registration/control and ordinary reload passed. The WebKit suite explicitly reports this excluded check; the equivalent Chromium offline test passed.
-- No live deployment test: the connected GitHub integration rejected branch creation and file writes with HTTP 403. The user elected to handle GitHub access later. No app code was merged or published by this session.
+- The current browser automation environment lacks its expected Chromium and Playwright WebKit executables. The standard Chromium download was blocked (HTTP 403), so updated end-to-end browser workflows are not claimed as run in this environment. The prior viewport/browser results above document the previously tested baseline. A physical iPhone check is still recommended.
 - No clinical validation is claimed for the calorie estimator. Estimates are bounded heuristics and may differ materially from actual energy expenditure.
 
 ## Reproduce

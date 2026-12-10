@@ -9,6 +9,8 @@ import {
   plan,
   totals,
   week,
+  projection,
+  weeklyChange,
   validate,
   clamp,
 } from "./model.js";
@@ -51,6 +53,7 @@ let state = initial(),
 try {
   const raw = localStorage.getItem(KEY);
   if (raw) state = validate(JSON.parse(raw));
+  document.documentElement.dataset.theme = state.settings.theme;
 } catch {
   loadError = true;
 }
@@ -116,6 +119,19 @@ function chart() {
   return `<div class="chart" role="img" aria-label="Weight chart. Latest ${pounds(plan(state).current)} pounds, target ${p.goalWeight} pounds on ${date(p.goalDate)}."><svg viewBox="0 0 650 235"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c6dfaa" stop-opacity=".4"/><stop offset="1" stop-color="#c6dfaa" stop-opacity="0"/></linearGradient></defs>${[max - 4, (min + max) / 2, p.goalWeight].map((v) => `<line x1="40" x2="612" y1="${y(v)}" y2="${y(v)}" stroke="#e1e5db"/><text x="0" y="${y(v) + 4}">${Math.round(v)}</text>`).join("")}<path d="M40,${y(p.startWeight)} L${x(p.goalDate)},${y(p.goalWeight)}" stroke="#a0a99a" stroke-width="2" stroke-dasharray="5 6" fill="none"/><path d="${path("weight")}" stroke="#b3b9ae" stroke-width="2" fill="none"/><path d="${path("trend")}" stroke="#355947" stroke-width="3" fill="none"/>${ws.map((w) => `<circle cx="${x(w.date)}" cy="${y(w.weight)}" r="4" fill="#355947"/>`).join("")}<text x="40" y="224">${date(p.startDate)}</text><text x="610" y="224" text-anchor="end">${date(end)}</text></svg></div><div class="legend"><span><i></i>Weight & smoothed trend</span><span><i class="dashed"></i>Goal path</span></div>`;
 }
 const pounds = (n) => Number(n).toFixed(1);
+function backupReminder() {
+  const last = state.lastBackup ? new Date(state.lastBackup) : null;
+  const age = last
+    ? Math.floor((Date.now() - last.getTime()) / 86400000)
+    : Infinity;
+  if (age < 7) return "";
+  return `<section class="backup-reminder"><div><b>${last ? "Time to save a fresh backup" : "Protect your progress"}</b><p>${last ? `Your last backup was ${age} days ago.` : "Your progress lives on this device. Save a backup so you can restore it if needed."}</p></div><a class="secondary" href="#settings">Back up</a></section>`;
+}
+function importSummary(s) {
+  const food = s.entries.filter((e) => e.type === "food").length,
+    workouts = s.entries.filter((e) => e.type === "workout").length;
+  return `<div class="import-summary"><b>Backup contents</b><div>${s.weights.length} weigh-ins · ${food} food entries · ${workouts} workouts · ${s.meals.length} favorites</div><small>Backup date: ${s.lastBackup ? esc(new Date(s.lastBackup).toLocaleString()) : "Not recorded"} · Most recent entry: ${[...s.weights.map((w) => w.date), ...s.entries.map((e) => e.date)].sort().at(-1) ?? "None"}</small></div>`;
+}
 function overview() {
   const p = plan(state),
     t = totals(state, today()),
@@ -138,7 +154,7 @@ function overview() {
       "A little progress.<br>Every day.",
       "Your journey to a lighter, stronger you.",
     ) +
-    `<section class="hero"><div><p class="eyebrow">CURRENT WEIGHT</p><div class="hero-number">${pounds(p.current)}<span> lb</span></div><p class="hero-caption">${pounds(Math.max(0, state.settings.startWeight - p.current))} lb down · ${pounds(Math.max(0, p.current - state.settings.goalWeight))} to go</p></div><div class="goalbadge"><span>THE GOAL</span><strong>${state.settings.goalWeight}</strong><span>BY ${date(state.settings.goalDate).toUpperCase()}, ${state.settings.goalDate.slice(0, 4)}</span></div><div class="progress"><div style="width:${progress}%"></div></div><div class="hero-footer"><span>${Math.round(progress)}% of the way</span><span>You’ve got this →</span></div></section><div class="stats">${stat("Trend weight", pounds(p.trend), "lb")}${stat("Days to goal", Math.max(0, p.remainingDays))}${stat("Recent pace", p.rate === null ? "—" : pounds(p.rate), "lb / wk")}</div><section class="card"><div class="sectionhead"><h2>Your trajectory</h2><span class="pill">${weights(state).length} weigh-ins</span></div>${chart()}<p class="caption">Trend smooths weekly fluctuations. ${p.rate === null ? "Add at least 3 weigh-ins over 2 weeks to see your pace." : "Pace uses up to 6 recent weigh-ins; it is not a forecast."}</p></section><div class="twocol"><section class="card"><div class="sectionhead"><h2>Today, at a glance</h2><a href="#daily">Open log →</a></div><div class="summary-number">${fmt(t.food)} <small>/ ${fmt(p.target)} cal</small></div><div class="meter"><i style="width:${clamp((t.food / p.target) * 100, 0, 100)}%"></i></div><p class="muted">${fmt(Math.abs(p.target - t.food))} calories ${t.food > p.target ? "above target" : "remaining"} · ${fmt(t.burn)} workout calories logged</p><button class="primary" data-action="food">+ Add food</button></section><section class="card reviewcard"><p class="eyebrow">YOUR WEEKLY RESET</p><h2>Sunday check-in</h2><p>${new Date(today() + "T12:00:00").getDay() === 0 ? "It’s Sunday. Step on the scale and check in." : `Next up: ${date(nextSunday)}. Same scale, morning, similar conditions.`}</p><div class="inline-stats"><span><b>${w.complete.length}/7</b> days complete</span><span><b>${w.workouts}</b> workouts</span></div><a class="textlink" href="#review">Review your week →</a></section></div><div class="callout"><span class="spark">✦</span><div><b>Your plan moves with you</b><p>${note(p)}</p></div></div>`
+    `<section class="hero"><div><p class="eyebrow">CURRENT WEIGHT</p><div class="hero-number">${pounds(p.current)}<span> lb</span></div><p class="hero-caption">${pounds(Math.max(0, state.settings.startWeight - p.current))} lb down · ${pounds(Math.max(0, p.current - state.settings.goalWeight))} to go</p></div><div class="goalbadge"><span>THE GOAL</span><strong>${state.settings.goalWeight}</strong><span>BY ${date(state.settings.goalDate).toUpperCase()}, ${state.settings.goalDate.slice(0, 4)}</span></div><div class="progress"><div style="width:${progress}%"></div></div><div class="hero-footer"><span>${Math.round(progress)}% of the way</span><span>You’ve got this →</span></div></section><div class="stats">${stat("Trend weight", pounds(p.trend), "lb")}${stat("Days to goal", Math.max(0, p.remainingDays))}${stat("Recent pace", p.rate === null ? "—" : pounds(p.rate), "lb / wk")}</div><section class="card"><div class="sectionhead"><h2>Your trajectory</h2><span class="pill">${weights(state).length} weigh-ins</span></div>${chart()}<p class="caption">Trend smooths weekly fluctuations. ${p.rate === null ? "Add at least 3 weigh-ins over 2 weeks to see your pace." : "Pace uses up to 6 recent weigh-ins; it is not a forecast."}</p></section><div class="twocol"><section class="card"><div class="sectionhead"><h2>Today, at a glance</h2><a href="#daily">Open log →</a></div><div class="summary-number">${fmt(t.food)} <small>/ ${fmt(p.target)} cal</small></div><div class="meter"><i style="width:${clamp((t.food / p.target) * 100, 0, 100)}%"></i></div><p class="muted">${fmt(Math.abs(p.target - t.food))} calories ${t.food > p.target ? "above target" : "remaining"} · ${fmt(t.burn)} workout calories logged</p><button class="primary" data-action="food">+ Add food</button></section><section class="card reviewcard"><p class="eyebrow">YOUR WEEKLY RESET</p><h2>Sunday check-in</h2><p>${new Date(today() + "T12:00:00").getDay() === 0 ? "It’s Sunday. Step on the scale and check in." : `Next up: ${date(nextSunday)}. Same scale, morning, similar conditions.`}</p><div class="inline-stats"><span><b>${w.complete.length}/7</b> days complete</span><span><b>${w.workouts}</b> workouts</span></div><a class="textlink" href="#review">Review your week →</a></section></div><div class="callout"><span class="spark">✦</span><div><b>Your plan moves with you</b><p>${note(p)}</p></div></div>${backupReminder()}`
   );
 }
 function daily() {
@@ -148,27 +164,34 @@ function daily() {
     t = totals(state, selected),
     complete = state.completed.includes(selected),
     deficit = p.maintenance + t.burn * state.settings.exerciseCredit - t.food,
-    entries = state.entries.filter((e) => e.date === selected);
+    entries = state.entries.filter((e) => e.date === selected),
+    canCopyYesterday =
+      selected !== state.settings.startDate &&
+      state.entries.some(
+        (e) => e.date === shift(selected, -1) && e.type === "food",
+      );
   return (
     head(
       "ONE DAY AT A TIME",
       "Your daily log",
       "Food, movement, and a little consistency.",
     ) +
-    `<div class="datebar"><button class="iconbtn" data-action="prev" aria-label="Previous day" ${selected <= state.settings.startDate ? "disabled" : ""}>‹</button><label class="date-label"><span class="sr-only">Log date</span><input id="logdate" type="date" value="${selected}" min="${state.settings.startDate}" max="${today()}"></label><button class="iconbtn" data-action="next" aria-label="Next day" ${selected >= today() ? "disabled" : ""}>›</button></div><section class="card caloriecard"><div class="calorie-ring" style="--progress:${clamp((t.food / target) * 100, 0, 100)}%"><div><strong>${fmt(Math.abs(target - t.food))}</strong><span>${t.food > target ? "above target" : "cal remaining"}</span></div></div><div class="calorie-details">${stat("Eaten", fmt(t.food), "cal")}${stat("Food target", fmt(target), "cal")}${stat("Workout burn", fmt(t.burn), "cal")}</div></section><div class="actions"><button class="primary" data-action="food">+ Add food</button><button class="secondary" data-action="workout">+ Workout</button></div><section class="card"><div class="sectionhead"><h2>Saved favorites</h2><span class="caption">Tap to log</span></div><div class="favorites">${state.meals.length ? state.meals.map((m) => `<div class="favorite"><button data-action="usemeal" data-id="${esc(m.id)}"><span>${esc(m.name)}</span><small>${fmt(m.calories)} cal · + add</small></button><button class="iconbtn" data-action="deletemeal" data-id="${esc(m.id)}" aria-label="Delete saved ${esc(m.name)}">×</button></div>`).join("") : '<p class="empty">Your go-to meals belong here.<br>Save a favorite when you add food.</p>'}</div></section><section class="card"><div class="sectionhead"><h2>The day’s entries</h2><span class="pill">${entries.length} entries</span></div>${entries.length ? entries.map((e) => `<div class="entry"><div class="entryicon">${e.type === "food" ? "◒" : "→"}</div><div class="entryname"><b>${esc(e.name)}</b><small>${e.type === "food" ? "Food" : "Workout · estimated burn"}</small></div><b>${fmt(e.calories)}<small> cal</small></b><button class="iconbtn" data-action="editentry" data-id="${esc(e.id)}" aria-label="Edit ${esc(e.name)}">Edit</button></div>`).join("") : '<div class="empty"><span class="emptyicon">＋</span><b>A fresh page.</b><p>Add your first meal or workout for this day.</p></div>'}<button class="complete ${complete ? "done" : ""}" data-action="complete">${complete ? "✓ Day marked complete · reopen" : "Mark food log complete"}</button><p class="caption">Only complete days contribute to intake averages and calibration. Adding or editing food reopens the day.</p></section><div class="callout"><span class="spark">≈</span><div><b>${complete ? `Estimated daily ${deficit >= 0 ? "deficit" : "surplus"}: ${fmt(Math.abs(deficit))} cal` : "Complete the food log to review your deficit"}</b><p>Estimated maintenance ${fmt(p.maintenance)} + ${fmt(t.burn * state.settings.exerciseCredit)} credited workout calories − ${fmt(t.food)} eaten. ${Math.round(state.settings.exerciseCredit * 100)}% of logged burn is credited; food targets don’t increase with workouts.</p></div></div>`
+    `<div class="datebar"><button class="iconbtn" data-action="prev" aria-label="Previous day" ${selected <= state.settings.startDate ? "disabled" : ""}>‹</button><label class="date-label"><span class="sr-only">Log date</span><input id="logdate" type="date" value="${selected}" min="${state.settings.startDate}" max="${today()}"></label><button class="iconbtn" data-action="next" aria-label="Next day" ${selected >= today() ? "disabled" : ""}>›</button></div><section class="card caloriecard"><div class="calorie-ring" style="--progress:${clamp((t.food / target) * 100, 0, 100)}%"><div><strong>${fmt(Math.abs(target - t.food))}</strong><span>${t.food > target ? "above target" : "cal remaining"}</span></div></div><div class="calorie-details">${stat("Eaten", fmt(t.food), "cal")}${stat("Food target", fmt(target), "cal")}${stat("Workout burn", fmt(t.burn), "cal")}</div></section><div class="actions"><button class="primary" data-action="food">+ Add food</button><button class="secondary" data-action="workout">+ Workout</button>${canCopyYesterday ? `<button class="secondary" data-action="copyday">Copy yesterday</button>` : ""}</div><section class="card"><div class="sectionhead"><h2>Saved favorites</h2><span class="caption">Tap to log</span></div><div class="favorites">${state.meals.length ? state.meals.map((m) => `<div class="favorite"><button data-action="usemeal" data-id="${esc(m.id)}"><span>${esc(m.name)}</span><small>${fmt(m.calories)} cal · + add</small></button><button class="iconbtn" data-action="deletemeal" data-id="${esc(m.id)}" aria-label="Delete saved ${esc(m.name)}">×</button></div>`).join("") : '<p class="empty">Your go-to meals belong here.<br>Save a favorite when you add food.</p>'}</div></section><section class="card"><div class="sectionhead"><h2>The day’s entries</h2><span class="pill">${entries.length} entries</span></div>${entries.length ? entries.map((e) => `<div class="entry"><div class="entryicon">${e.type === "food" ? "◒" : "→"}</div><div class="entryname"><b>${esc(e.name)}</b><small>${e.type === "food" ? "Food" : "Workout · estimated burn"}</small></div><b>${fmt(e.calories)}<small> cal</small></b><button class="iconbtn" data-action="editentry" data-id="${esc(e.id)}" aria-label="Edit ${esc(e.name)}">Edit</button></div>`).join("") : '<div class="empty"><span class="emptyicon">＋</span><b>A fresh page.</b><p>Add your first meal or workout for this day.</p></div>'}<button class="complete ${complete ? "done" : ""}" data-action="complete">${complete ? "✓ Day marked complete · reopen" : "Mark food log complete"}</button><p class="caption">Only complete days contribute to intake averages and calibration. Adding or editing food reopens the day.</p></section><div class="callout"><span class="spark">≈</span><div><b>${complete ? `Estimated daily ${deficit >= 0 ? "deficit" : "surplus"}: ${fmt(Math.abs(deficit))} cal` : "Complete the food log to review your deficit"}</b><p>Estimated maintenance ${fmt(p.maintenance)} + ${fmt(t.burn * state.settings.exerciseCredit)} credited workout calories − ${fmt(t.food)} eaten. ${Math.round(state.settings.exerciseCredit * 100)}% of logged burn is credited; food targets don’t increase with workouts.</p></div></div>`
   );
 }
 function review() {
   const p = plan(state),
     w = week(state),
-    ws = weights(state).slice().reverse();
+    ws = weights(state).slice().reverse(),
+    change = weeklyChange(state),
+    eta = projection(state);
   return (
     head(
       "PAUSE. REFLECT. RESET.",
       "Your weekly review",
       "Sunday mornings. One weigh-in. A fresh perspective.",
     ) +
-    `<section class="card weighcard"><div><p class="eyebrow">STEP ON, CHECK IN</p><h2>How are you doing?</h2><p class="muted">The number is a data point, not a grade.</p></div><button class="primary" data-action="weight">+ Weekly weigh-in</button></section><div class="stats">${stat("Complete days", `${w.complete.length}/7`)}${stat("Avg. intake", w.average === null ? "—" : fmt(w.average), "cal")}${stat("Workouts", w.workouts)}</div><section class="card"><div class="sectionhead"><h2>Last 7 days</h2><span class="caption">${date(w.dates[0])} – ${date(today())}</span></div><div class="weekgrid">${w.dates.map((d) => `<a href="#daily" data-date="${d}" class="week-day ${state.completed.includes(d) ? "checked" : ""}" aria-label="${date(d)}, ${state.completed.includes(d) ? "complete" : "incomplete"}"><span>${new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "narrow" })}</span><b>${state.completed.includes(d) ? "✓" : "·"}</b><small>${date(d).split(" ")[1]}</small></a>`).join("")}</div></section><section class="card"><p class="eyebrow">YOUR ADAPTIVE PLAN</p><h2>${fmt(p.target)} <small>calories / day</small></h2><p>${note(p)}</p><div class="planrows"><div><span>Estimated maintenance</span><b>${fmt(p.maintenance)} cal</b></div><div><span>Suggested food target</span><b>${fmt(p.suggested)} cal</b></div><div><span>Recent weight change</span><b>${p.rate === null ? "Building your trend" : pounds(p.rate) + " lb / week"}</b></div><div><span>Required goal pace</span><b>${p.remainingDays > 0 ? pounds((p.left * 7) / p.remainingDays) + " lb / week" : "Update goal date"}</b></div></div>${p.rate !== null && p.rate > 2 ? '<p class="notice">Your recent loss is above 2 lb/week. Avoid cutting further; consider reviewing intake and symptoms with a health professional.</p>' : ""}<p class="caption">${p.calibrated ? "Refined with your complete food logs and recent weight trend." : "Formula estimate for now. Calibration needs 4 weigh-ins spanning at least 21 days and at least 85% of those food logs marked complete."} Automatic targets use a maximum estimated 750-calorie deficit and your intake floor. Single weigh-ins can reflect water changes.</p><a href="#settings" class="textlink">Adjust your plan →</a></section><section class="card"><div class="sectionhead"><h2>Weigh-in journal</h2><span class="pill">lb</span></div>${ws.map((w) => `<div class="weightrow"><div><b>${date(w.date)}, ${w.date.slice(0, 4)}</b><small>${esc(w.note || "Checked in. Kept going.")}</small></div><strong>${pounds(w.weight)}</strong>${w.note === "Starting point" && !state.weights.some((a) => a.date === w.date) ? '<span class="caption">Start</span>' : `<button class="iconbtn" data-action="editweight" data-id="${w.date}" aria-label="Edit weigh-in ${w.date}">Edit</button>`}</div>`).join("")}</section>`
+    `<section class="card weighcard"><div><p class="eyebrow">STEP ON, CHECK IN</p><h2>How are you doing?</h2><p class="muted">The number is a data point, not a grade.</p></div><button class="primary" data-action="weight">+ Weekly weigh-in</button></section><div class="stats">${stat("Complete days", `${w.complete.length}/7`)}${stat("Avg. intake", w.average === null ? "—" : fmt(w.average), "cal")}${stat("Workouts", w.workouts)}</div>${change ? `<section class="card change-card"><h2>Since your last weigh-in</h2><p><b>${change.measured > 0 ? "+" : ""}${pounds(change.measured)} lb</b> scale change · <b>${change.trend > 0 ? "+" : ""}${pounds(change.trend)} lb</b> trend change</p><small>${date(change.from)} to ${date(change.to)}. Water and normal fluctuations affect the scale.</small></section>` : ""}<section class="card"><div class="sectionhead"><h2>Last 7 days</h2><span class="caption">${date(w.dates[0])} – ${date(today())}</span></div><div class="weekgrid">${w.dates.map((d) => `<a href="#daily" data-date="${d}" class="week-day ${state.completed.includes(d) ? "checked" : ""}" aria-label="${date(d)}, ${state.completed.includes(d) ? "complete" : "incomplete"}"><span>${new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "narrow" })}</span><b>${state.completed.includes(d) ? "✓" : "·"}</b><small>${date(d).split(" ")[1]}</small></a>`).join("")}</div></section><section class="card"><p class="eyebrow">YOUR ADAPTIVE PLAN</p><h2>${fmt(p.target)} <small>calories / day</small></h2><p>${note(p)}</p>${eta ? `<div class="projection"><span>Estimated goal date at your recent pace</span><b>${date(eta.date)}, ${eta.date.slice(0, 4)}</b><small>Based on your recent trend; this is an estimate, not a promise.</small></div>` : `<div class="projection"><span>Goal date estimate</span><b>Building your trend</b><small>Add 3 weigh-ins spanning at least 14 days to see an estimate.</small></div>`}<div class="planrows"><div><span>Estimated maintenance</span><b>${fmt(p.maintenance)} cal</b></div><div><span>Suggested food target</span><b>${fmt(p.suggested)} cal</b></div><div><span>Recent weight change</span><b>${p.rate === null ? "Building your trend" : pounds(p.rate) + " lb / week"}</b></div><div><span>Required goal pace</span><b>${p.remainingDays > 0 ? pounds((p.left * 7) / p.remainingDays) + " lb / week" : "Update goal date"}</b></div></div>${p.rate !== null && p.rate > 2 ? '<p class="notice">Your recent loss is above 2 lb/week. Avoid cutting further; consider reviewing intake and symptoms with a health professional.</p>' : ""}<p class="caption">${p.calibrated ? "Refined with your complete food logs and recent weight trend." : "Formula estimate for now. Calibration needs 4 weigh-ins spanning at least 21 days and at least 85% of those food logs marked complete."} Automatic targets use a maximum estimated 750-calorie deficit and your intake floor. Single weigh-ins can reflect water changes.</p><a href="#settings" class="textlink">Adjust your plan →</a></section><section class="card"><div class="sectionhead"><h2>Weigh-in journal</h2><span class="pill">lb</span></div>${ws.map((w) => `<div class="weightrow"><div><b>${date(w.date)}, ${w.date.slice(0, 4)}</b><small>${esc(w.note || "Checked in. Kept going.")}</small></div><strong>${pounds(w.weight)}</strong>${w.note === "Starting point" && !state.weights.some((a) => a.date === w.date) ? '<span class="caption">Start</span>' : `<button class="iconbtn" data-action="editweight" data-id="${w.date}" aria-label="Edit weigh-in ${w.date}">Edit</button>`}</div>`).join("")}</section>`
   );
 }
 function field(label, name, value, type = "number", attrs = "") {
@@ -203,7 +226,16 @@ function settings() {
         [1.725, "Very active · physical job"],
       ],
       s.activity,
-    )}</div><p class="caption">Choose everyday activity excluding workouts you log separately. This avoids counting them twice.</p></section><section class="card"><h2>Calorie planning</h2><label class="toggle"><input type="checkbox" name="adaptive" ${s.adaptive ? "checked" : ""}><span><b>Adapt my daily target</b><small>Recalculate using weight, goal date, and qualified log history.</small></span></label><div class="formgrid">${field("Manual daily target · cal", "manualTarget", s.manualTarget, "number", 'min="1600" max="6000" step="25"')}${field("Minimum adaptive intake · cal", "floor", s.floor, "number", 'min="1600" max="4000" step="25"')}${options(
+    )}</div><p class="caption">Choose everyday activity excluding workouts you log separately. This avoids counting them twice.</p></section><section class="card"><h2>Appearance</h2><div class="formgrid">${options(
+      "theme",
+      "Color theme",
+      [
+        ["system", "Use device setting"],
+        ["light", "Light"],
+        ["dark", "Dark"],
+      ],
+      s.theme,
+    )}</div><p class="caption">System follows your iPhone or browser appearance.</p></section><section class="card"><h2>Calorie planning</h2><label class="toggle"><input type="checkbox" name="adaptive" ${s.adaptive ? "checked" : ""}><span><b>Adapt my daily target</b><small>Recalculate using weight, goal date, and qualified log history.</small></span></label><div class="formgrid">${field("Manual daily target · cal", "manualTarget", s.manualTarget, "number", 'min="1600" max="6000" step="25"')}${field("Minimum adaptive intake · cal", "floor", s.floor, "number", 'min="1600" max="4000" step="25"')}${options(
       "exerciseCredit",
       "Workout calories credited",
       [
@@ -217,6 +249,15 @@ function settings() {
 }
 const iconForNav = icon;
 function render() {
+  document.documentElement.dataset.theme = state.settings.theme || "system";
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta)
+    meta.content =
+      state.settings.theme === "dark" ||
+      (state.settings.theme === "system" &&
+        matchMedia("(prefers-color-scheme: dark)").matches)
+        ? "#111a17"
+        : "#f4f5ef";
   tab = location.hash.slice(1) || "overview";
   if (!["overview", "daily", "review", "settings"].includes(tab))
     tab = "overview";
@@ -286,6 +327,43 @@ document.addEventListener("click", (ev) => {
     id = el.dataset.id;
   if (a === "import") $("#importfile").click();
   if (a === "close") $("#dialog").close();
+  if (a === "cancel-import") {
+    window.pendingImport = null;
+    $("#dialog").close();
+  }
+  if (a === "confirm-import") {
+    const next = window.pendingImport;
+    if (next && confirm("Replace current data with this backup?")) {
+      if ($("#pre-restore-backup")?.checked)
+        download(
+          JSON.stringify(state, null, 2),
+          "project-180-before-restore-" + today() + ".json",
+        );
+      if (save(next)) {
+        loadError = false;
+        selected = today();
+        window.pendingImport = null;
+        $("#dialog").close();
+        toast("Backup restored");
+      }
+    }
+  }
+  if (a === "copyday") {
+    const previous = shift(selected, -1),
+      foods = state.entries.filter(
+        (e) => e.date === previous && e.type === "food",
+      );
+    if (
+      foods.length &&
+      confirm(`Copy ${foods.length} food entries from ${date(previous)}?`)
+    )
+      mutate((s) => {
+        markTarget(s, selected);
+        foods.forEach((e) =>
+          s.entries.push({ ...e, id: uid(), date: selected }),
+        );
+      });
+  }
   if (a === "food" || a === "workout")
     entryform(a === "food" ? "food" : "workout");
   if (a === "editentry") {
@@ -356,8 +434,7 @@ document.addEventListener("click", (ev) => {
       JSON.stringify(n, null, 2),
       "project-180-backup-" + today() + ".json",
     );
-    save(n);
-    toast("Backup downloaded. Keep it in Files or iCloud Drive.");
+    if (save(n)) toast("Backup downloaded. Keep it in Files or iCloud Drive.");
   }
   if (a === "rawexport")
     download(localStorage.getItem(KEY) ?? "", "project-180-recovery.json");
@@ -425,7 +502,8 @@ document.addEventListener("submit", (ev) => {
   if (f.id === "settingsform") {
     if (
       mutate((s) => {
-        for (const k of ["startDate", "goalDate", "sex"]) s.settings[k] = v[k];
+        for (const k of ["startDate", "goalDate", "sex", "theme"])
+          s.settings[k] = v[k];
         for (const k of [
           "startWeight",
           "goalWeight",
@@ -464,18 +542,11 @@ document.addEventListener("change", async (ev) => {
       if (file.size > 10000000)
         throw Error("Backup is too large (10 MB maximum).");
       const next = validate(JSON.parse(await file.text()));
-      if (
-        confirm(
-          "Replace this device’s data with the backup? Export your current data first if needed.",
-        )
-      ) {
-        if (save(next)) {
-          loadError = false;
-          selected = today();
-          render();
-          toast("Backup restored");
-        }
-      }
+      window.pendingImport = next;
+      modal(
+        `<div class="sectionhead"><h2>Review backup</h2><button type="button" class="iconbtn" data-action="cancel-import">×</button></div>${importSummary(next)}<p>Restoring replaces data currently saved on this device.</p><label class="toggle"><input id="pre-restore-backup" type="checkbox" checked><span>Download a backup of current data first</span></label><button type="button" class="primary full" data-action="confirm-import">Continue with restore</button><button type="button" class="secondary full" data-action="cancel-import">Cancel</button>`,
+      );
+      ev.target.value = "";
     } catch (e) {
       toast("Could not restore: " + e.message);
     }
